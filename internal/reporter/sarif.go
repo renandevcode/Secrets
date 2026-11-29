@@ -110,7 +110,9 @@ func (s *SARIF) Report(
 		})
 	}
 
-	var results []sarifResult
+	// Always an array, even when empty: SARIF requires it, and a nil slice
+	// would serialize as null.
+	results := make([]sarifResult, 0, len(result.Findings))
 	for _, f := range result.Findings {
 		r := sarifResult{
 			RuleID:  f.RuleID,

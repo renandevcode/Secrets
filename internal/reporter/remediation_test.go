@@ -65,3 +65,20 @@ func TestSARIFCarriesRemediationProperty(t *testing.T) {
 	require.Contains(t, on.String(), `"remediation"`)
 	require.Contains(t, on.String(), `"cliCommand"`)
 }
+
+// Regression: with no findings, SARIF "results" must be an empty array, not
+// null (which GitHub Code Scanning rejects).
+func TestSARIFEmptyResultsIsArray(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, (&SARIF{}).Report(&buf, &types.ScanResult{}))
+
+	var log struct {
+		Runs []struct {
+			Results []any `json:"results"`
+		} `json:"runs"`
+	}
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &log))
+	require.NotNil(t, log.Runs[0].Results, "results must not be null")
+	require.Empty(t, log.Runs[0].Results)
+	require.Contains(t, buf.String(), `"results": []`)
+}
