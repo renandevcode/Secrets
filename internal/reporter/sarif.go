@@ -28,6 +28,7 @@ import (
 
 type SARIF struct {
 	Remediate bool
+	Version   string
 }
 
 type sarifLog struct {
@@ -174,7 +175,7 @@ func (s *SARIF) Report(
 				Tool: sarifTool{
 					Driver: sarifDriver{
 						Name:    "portia",
-						Version: "1.0.0",
+						Version: s.toolVersion(),
 						Rules:   sarifRules,
 					},
 				},
@@ -199,4 +200,12 @@ func severityToSARIF(sev types.Severity) string {
 	default:
 		return "note"
 	}
+}
+
+// toolVersion returns the version for the SARIF driver, or "dev" when unset.
+func (s *SARIF) toolVersion() string {
+	if s.Version == "" {
+		return "dev"
+	}
+	return s.Version
 }

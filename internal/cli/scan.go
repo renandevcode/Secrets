@@ -165,7 +165,10 @@ func executeScan(
 		checkHIBP(ctx, result)
 	}
 
-	rep := reporter.New(format, reporter.Options{Remediate: remediate})
+	rep := reporter.New(
+		format,
+		reporter.Options{Remediate: remediate, Version: version},
+	)
 	if err := rep.Report(os.Stdout, result); err != nil {
 		return err
 	}

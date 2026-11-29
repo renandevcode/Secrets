@@ -82,3 +82,16 @@ func TestSARIFEmptyResultsIsArray(t *testing.T) {
 	require.Empty(t, log.Runs[0].Results)
 	require.Contains(t, buf.String(), `"results": []`)
 }
+
+func TestSARIFDriverVersionComesFromOptions(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(
+		t,
+		New(
+			"sarif",
+			Options{Version: "v9.8.7"},
+		).Report(&buf, &types.ScanResult{}),
+	)
+	require.Contains(t, buf.String(), `"version": "v9.8.7"`)
+	require.NotContains(t, buf.String(), `"version": "1.0.0"`)
+}

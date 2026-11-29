@@ -36,6 +36,8 @@ type Reporter interface {
 type Options struct {
 	// Remediate adds rotation guidance under each finding.
 	Remediate bool
+	// Version is the Portia version written into the SARIF tool driver.
+	Version string
 }
 
 func New(format string, opts Options) Reporter {
@@ -43,7 +45,7 @@ func New(format string, opts Options) Reporter {
 	case "json":
 		return &JSON{Remediate: opts.Remediate}
 	case "sarif":
-		return &SARIF{Remediate: opts.Remediate}
+		return &SARIF{Remediate: opts.Remediate, Version: opts.Version}
 	default:
 		return &Terminal{Remediate: opts.Remediate}
 	}
