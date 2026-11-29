@@ -10,6 +10,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CarterPerez-dev/portia/internal/cache"
 	"github.com/CarterPerez-dev/portia/internal/config"
 	"github.com/CarterPerez-dev/portia/internal/rules"
 )
@@ -57,7 +58,7 @@ func TestScanAllMergesRepositoriesWithPrefixes(t *testing.T) {
 		{Path: clean},
 	}
 	results, errs := scanRepos(context.Background(),
-		builtinRegistry(t), entries, 2)
+		builtinRegistry(t), entries, uniqueNames(entries), 2)
 
 	require.NoError(t, errs[0])
 	require.NoError(t, errs[1])
@@ -78,7 +79,7 @@ func TestScanAllKeepsGoingWhenOneRepoFails(t *testing.T) {
 		{Path: leaky},
 	}
 	results, errs := scanRepos(context.Background(),
-		builtinRegistry(t), entries, 1)
+		builtinRegistry(t), entries, uniqueNames(entries), 1)
 
 	require.Error(t, errs[0], "missing path must fail")
 	require.NoError(t, errs[1])
@@ -94,7 +95,7 @@ func TestScanAllClonesUrlEntries(t *testing.T) {
 
 	entries := []config.RepoEntry{{URL: "file://" + remote, Depth: 5}}
 	results, errs := scanRepos(context.Background(),
-		builtinRegistry(t), entries, 1)
+		builtinRegistry(t), entries, uniqueNames(entries), 1)
 
 	require.NoError(t, errs[0])
 	require.Len(t, results[0].Findings, 1)
@@ -117,4 +118,55 @@ func TestScanAllCommandReturnsErrFindings(t *testing.T) {
 
 	rootCmd.SetArgs([]string{"scan-all", "--repos", list, "--exit-code"})
 	require.ErrorIs(t, run(), errFindings)
+}
+
+func TestUniqueNamesSuffixDuplicates(t *testing.T) {
+	entries := []config.RepoEntry{
+		{Path: "/a/app"},
+		{Path: "/b/app"},
+		{Path: "/c/other"},
+	}
+	require.Equal(t, []string{"app-1", "app-2", "other"}, uniqueNames(entries))
+}
+
+func TestScanAllUsesCachePerRepository(t *testing.T) {
+	resetScanFlags(t)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "readme.txt"), "nothing\n")
+
+	entries := []config.RepoEntry{{Path: dir}}
+	_, errs := scanRepos(
+		context.Background(),
+		builtinRegistry(t),
+		entries,
+		uniqueNames(entries),
+		1,
+	)
+	require.NoError(t, errs[0])
+
+	_, err := os.Stat(filepath.Join(dir, cache.DefaultDir, cache.DefaultFile))
+	require.NoError(t, err, "scan-all must write the repository's cache")
+}
+
+func TestScanAllAnnotatesBlameForPathEntries(t *testing.T) {
+	resetScanFlags(t)
+	useBlame = true
+
+	dir := t.TempDir()
+	makeRemote(t, dir) // commits leak.txt with a known author
+
+	entries := []config.RepoEntry{{Path: dir}}
+	results, errs := scanRepos(
+		context.Background(),
+		builtinRegistry(t),
+		entries,
+		uniqueNames(entries),
+		1,
+	)
+	require.NoError(t, errs[0])
+	require.NotEmpty(t, results[0].Findings)
+
+	f := results[0].Findings[0]
+	require.NotEmpty(t, f.CommitSHA, "blame must attribute the finding")
+	require.Equal(t, "ana@example.com", f.Author)
 }

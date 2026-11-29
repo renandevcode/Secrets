@@ -28,6 +28,7 @@ func resetScanFlags(t *testing.T) {
 		exitCode = false
 		quiet = false
 		noCache = false
+		useBlame = false
 		// cobra keeps the context of a previous Execute on each subcommand;
 		// run() cancels it, so give every command a fresh one for the next run.
 		for _, sub := range rootCmd.Commands() {

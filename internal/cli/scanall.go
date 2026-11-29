@@ -32,6 +32,8 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/CarterPerez-dev/portia/internal/blame"
+	"github.com/CarterPerez-dev/portia/internal/cache"
 	"github.com/CarterPerez-dev/portia/internal/config"
 	"github.com/CarterPerez-dev/portia/internal/engine"
 	"github.com/CarterPerez-dev/portia/internal/reporter"
@@ -87,14 +89,15 @@ func runScanAll(cmd *cobra.Command, _ []string) error {
 	}
 
 	start := time.Now()
-	results, errs := scanRepos(cmd.Context(), reg, entries, parallel)
+	names := uniqueNames(entries)
+	results, errs := scanRepos(cmd.Context(), reg, entries, names, parallel)
 
 	failed := 0
 	for i, scanErr := range errs {
 		if scanErr != nil {
 			failed++
 			fmt.Fprintf(os.Stderr, "%s %s: %s\n",
-				ui.Cross, entries[i].Name(), scanErr)
+				ui.Cross, names[i], scanErr)
 		}
 	}
 
@@ -122,6 +125,7 @@ func scanRepos(
 	ctx context.Context,
 	reg *rules.Registry,
 	entries []config.RepoEntry,
+	names []string,
 	limit int,
 ) ([]*types.ScanResult, []error) {
 	results := make([]*types.ScanResult, len(entries))
@@ -133,7 +137,7 @@ func scanRepos(
 	}
 	for i, entry := range entries {
 		g.Go(func() error {
-			results[i], errs[i] = scanRepo(ctx, reg, entry)
+			results[i], errs[i] = scanRepo(ctx, reg, entry, names[i])
 			return nil
 		})
 	}
@@ -141,15 +145,42 @@ func scanRepos(
 	return results, errs
 }
 
-// scanRepo scans one entry. A url clone is removed before it returns.
+// uniqueNames returns one label per entry. Repeated names get a numeric
+// suffix, so two repositories called "app" stay distinguishable in the report.
+func uniqueNames(entries []config.RepoEntry) []string {
+	count := make(map[string]int)
+	for _, e := range entries {
+		count[e.Name()]++
+	}
+
+	seen := make(map[string]int)
+	names := make([]string, len(entries))
+	for i, e := range entries {
+		base := e.Name()
+		if count[base] == 1 {
+			names[i] = base
+			continue
+		}
+		seen[base]++
+		names[i] = fmt.Sprintf("%s-%d", base, seen[base])
+	}
+	return names
+}
+
+// scanRepo scans one entry under the given label. Path entries get the same
+// incremental cache and git blame as "scan"; url clones are scanned by history
+// and do not use the cache. A url clone is removed before it returns.
 func scanRepo(
 	ctx context.Context,
 	reg *rules.Registry,
 	entry config.RepoEntry,
+	name string,
 ) (*types.ScanResult, error) {
 	excl := append(append([]string{}, excludes...), entry.Excludes...)
 
 	var src source.Source
+	var scanCache *cache.ScanCache
+	var annotator *blame.Annotator
 	if entry.URL != "" {
 		dir, cleanup, err := source.Clone(
 			ctx, entry.URL, entry.Branch, entry.Depth,
@@ -160,10 +191,22 @@ func scanRepo(
 		defer cleanup()
 		src = source.NewGit(dir, "", "", entry.Depth, false, maxSize, excl)
 	} else {
-		if _, err := os.Stat(entry.Path); err != nil {
+		info, err := os.Stat(entry.Path)
+		if err != nil {
 			return nil, err
 		}
-		src = source.NewDirectory(entry.Path, maxSize, excl)
+		if !info.IsDir() {
+			return nil, fmt.Errorf("%s is not a directory", entry.Path)
+		}
+		if !noCache {
+			scanCache = loadScanCache(entry.Path, reg)
+		}
+		if useBlame {
+			annotator = blame.New(entry.Path)
+		}
+		dir := source.NewDirectory(entry.Path, maxSize, excl)
+		dir.Cache = scanCache
+		src = dir
 	}
 
 	res, err := engine.NewPipeline(reg).Run(ctx, src)
@@ -171,8 +214,20 @@ func scanRepo(
 		return nil, err
 	}
 
+	// Blame and the cache use paths relative to the repository, so they run
+	// before the label is added to the finding paths.
+	if annotator != nil {
+		annotator.Annotate(res.Findings)
+	}
+	if scanCache != nil {
+		scanCache.Commit(dirtyFiles(res.Findings))
+		if err := scanCache.Save(); err != nil {
+			fmt.Fprintf(os.Stderr, "%s %s: %s\n", ui.Warning, name, err)
+		}
+	}
+
 	for i := range res.Findings {
-		res.Findings[i].FilePath = entry.Name() + "/" + res.Findings[i].FilePath
+		res.Findings[i].FilePath = name + "/" + res.Findings[i].FilePath
 	}
 	return res, nil
 }
