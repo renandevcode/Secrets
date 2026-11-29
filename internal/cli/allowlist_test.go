@@ -104,3 +104,20 @@ func TestAllowlistDoesNotMutateSharedBuiltins(t *testing.T) {
 	updated, _ := reg.Get("aws-access-key-id")
 	require.Len(t, updated.Allowlist.Paths, 1)
 }
+
+// Regression: the high-entropy detector has no named rule, so the allowlist
+// must reach it through the registry, not only through each rule.
+func TestAllowlistAppliesToHighEntropyFindings(t *testing.T) {
+	const line = `session_key = "kR9mPx7LqW2zVb4NsT8yHc6JdF3gAe1Y"` + "\n"
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "ignored"), 0o750))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "ignored", "a.txt"), []byte(line), 0o600))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "b.txt"), []byte(line), 0o600))
+
+	files := scanWithAllowlist(t, dir, config.AllowlistConfig{
+		Paths: []string{"ignored/"},
+	})
+	require.Equal(t, []string{"b.txt"}, files)
+}

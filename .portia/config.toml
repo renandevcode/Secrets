@@ -1,0 +1,14 @@
+# Portia configuration for this repository.
+# Found automatically by "portia scan" from the repository root, including in
+# the GitHub Action (which runs in the workspace). Committed on purpose: it is
+# the project's own scan policy.
+
+[allowlist]
+# Entries are literal substrings. They hide known fake secrets:
+paths = [
+    "testdata/",                       # fixtures with fake secrets on purpose
+    "_test.go",                        # test files use example credentials
+    "learn/",                          # teaching docs quote example secrets
+    "internal/rules/builtin.go",       # the rule definitions themselves
+    "internal/rules/entropy.go",       # alphabet constants read as high entropy
+]

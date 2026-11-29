@@ -48,6 +48,20 @@ type Registry struct {
 	// atomically and built under buildMu.
 	index   atomic.Pointer[keywordIndex]
 	buildMu sync.Mutex
+
+	// allowlist applies to every finding, including those that do not come
+	// from a named rule (the high-entropy detector).
+	allowlist types.Allowlist
+}
+
+// SetAllowlist sets the allowlist applied to all findings.
+func (r *Registry) SetAllowlist(al types.Allowlist) {
+	r.allowlist = al
+}
+
+// Allowlist returns the allowlist applied to all findings.
+func (r *Registry) Allowlist() types.Allowlist {
+	return r.allowlist
 }
 
 // keywordIndex maps each distinct lowercase keyword to the rules that use it.

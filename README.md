@@ -149,14 +149,14 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   - uses: ./                 # ou OWNER/REPO@main em outro repositório
-    with:
-      exclude: "testdata/,_test.go"
 ```
 
 Entradas: `path` (padrão `.`), `exclude`, `fail-on-findings` (padrão `true`) e `upload-sarif` (padrão `true`). O exemplo completo está em `.github/workflows/secrets-scan.yml`.
 
+Os caminhos que contêm exemplos falsos são ignorados por `.portia/config.toml`, que é versionado e lido automaticamente da raiz do workspace.
+
 > [!NOTE]
-> As constantes de alfabeto em `internal/rules/entropy.go` são lidas como segredos pela detecção de alta entropia. O workflow de exemplo as exclui. A `[allowlist]` do `.portia.toml` resolve isso localmente, mas o arquivo está no `.gitignore`, então o workflow usa `exclude`.
+> As constantes de alfabeto em `internal/rules/entropy.go` são falsos positivos da detecção de alta entropia. A allowlist de `.portia/config.toml` as ignora; a correção de fundo seria uma heurística que reconheça alfabetos.
 
 ## 📚 Learning Resources
 

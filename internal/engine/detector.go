@@ -126,7 +126,8 @@ func (d *Detector) detectHighEntropy(
 	existing []types.Finding,
 ) []types.Finding {
 	var findings []types.Finding
-	dummyRule := &types.Rule{}
+	// Carry the global allowlist so the high-entropy path honours it too.
+	dummyRule := &types.Rule{Allowlist: d.registry.Allowlist()}
 
 	for i, line := range lines {
 		if !HasAssignmentOperator(line) {

@@ -255,6 +255,11 @@ func applyAllowlist(reg *rules.Registry, al config.AllowlistConfig) error {
 	for _, v := range al.Values {
 		values = append(values, regexp.MustCompile(regexp.QuoteMeta(v)))
 	}
+	reg.SetAllowlist(types.Allowlist{
+		Paths:     paths,
+		Values:    values,
+		Stopwords: al.Stopwords,
+	})
 
 	for _, rule := range reg.All() {
 		cp := *rule
