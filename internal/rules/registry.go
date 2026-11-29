@@ -27,6 +27,8 @@ Connects to:
 package rules
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"sort"
@@ -187,4 +189,24 @@ var GlobalValueAllowlist = []*regexp.Regexp{
 	regexp.MustCompile(
 		`(?i)^(?:PUT_YOUR_|ENTER_YOUR_|ADD_YOUR_)`,
 	),
+}
+
+// Fingerprint summarizes the enabled rules (ID, pattern, keywords, severity,
+// secret group and entropy threshold). It changes whenever a rule changes,
+// which invalidates the scan cache.
+func (r *Registry) Fingerprint() string {
+	h := sha256.New()
+	for _, rule := range r.All() {
+		entropy := ""
+		if rule.Entropy != nil {
+			entropy = fmt.Sprintf("%g", *rule.Entropy)
+		}
+		line := fmt.Sprintf("%s|%s|%s|%d|%d|%s\n",
+			rule.ID, rule.Pattern.String(),
+			strings.Join(rule.Keywords, ","),
+			rule.Severity, rule.SecretGroup, entropy,
+		)
+		h.Write([]byte(line))
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

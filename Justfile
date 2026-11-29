@@ -109,7 +109,7 @@ dev-rules:
 
 [group('prod')]
 build:
-    go build -ldflags="-s -w" -o bin/portia ./cmd/portia
+    go build -ldflags="-s -w -X github.com/CarterPerez-dev/portia/internal/cli.version={{version}}" -o bin/portia ./cmd/portia
     @echo "Built: bin/portia ($(du -h bin/portia | cut -f1))"
 
 [group('prod')]

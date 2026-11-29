@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/CarterPerez-dev/portia/internal/cache"
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
 
@@ -38,6 +39,8 @@ type Directory struct {
 	Path     string
 	MaxSize  int64
 	Excludes []string
+	// Cache, when set, skips files whose content already scanned clean.
+	Cache *cache.ScanCache
 }
 
 func NewDirectory(
@@ -83,7 +86,8 @@ func (d *Directory) Chunks(
 					base == ".terraform" || base == ".gradle" ||
 					base == "Pods" || base == "coverage" ||
 					base == ".nyc_output" || base == ".bundle" ||
-					base == "target" || base == ".eggs" {
+					base == "target" || base == ".eggs" ||
+					base == cache.DefaultDir {
 					return filepath.SkipDir
 				}
 				return nil
@@ -107,9 +111,27 @@ func (d *Directory) Chunks(
 				return nil //nolint:nilerr
 			}
 
+			if !d.needsScan(path, rel) {
+				return nil
+			}
+
 			return d.emitChunks(ctx, path, rel, out)
 		},
 	)
+}
+
+// needsScan reports whether a file must be chunked. Without a cache every
+// file is scanned. With one, a file is skipped when its content is unchanged
+// since it last scanned clean.
+func (d *Directory) needsScan(absPath, relPath string) bool {
+	if d.Cache == nil {
+		return true
+	}
+	content, err := os.ReadFile(absPath) //nolint:gosec
+	if err != nil {
+		return false
+	}
+	return d.Cache.IsChanged(relPath, content)
 }
 
 func (d *Directory) emitChunks(
