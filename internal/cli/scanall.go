@@ -98,7 +98,8 @@ func runScanAll(cmd *cobra.Command, _ []string) error {
 
 	merged := mergeResults(results, reg.Len())
 	merged.Duration = time.Since(start)
-	if err := reporter.New(format).Report(os.Stdout, merged); err != nil {
+	if err := reporter.New(format, reporter.Options{Remediate: remediate}).
+		Report(os.Stdout, merged); err != nil {
 		return err
 	}
 

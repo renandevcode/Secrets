@@ -51,6 +51,7 @@ var (
 	quiet      bool
 	noCache    bool
 	useBlame   bool
+	remediate  bool
 )
 
 // formatTerminal is the default output format.
@@ -130,6 +131,10 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(
 		&useBlame, "blame", false,
 		"attribute findings to their last commit (directory scans in a git repo)",
+	)
+	rootCmd.PersistentFlags().BoolVar(
+		&remediate, "remediate", false,
+		"show rotation steps under each finding",
 	)
 	rootCmd.PersistentFlags().BoolVar(
 		&noCache, "no-cache", false,

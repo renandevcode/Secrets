@@ -58,3 +58,15 @@ func TestCacheDirectoryIsNeverScanned(t *testing.T) {
 	files := chunkFiles(collectChunks(t, NewDirectory(dir, 0, nil)))
 	require.Empty(t, files)
 }
+
+// Regression: scanning a single file reported its path as "." instead of its
+// name.
+func TestSingleFileRootReportsFileName(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "config.py")
+	require.NoError(t, os.WriteFile(file, []byte("aws = 1\n"), 0o600))
+
+	chunks := collectChunks(t, NewDirectory(file, 0, nil))
+	require.NotEmpty(t, chunks)
+	require.Equal(t, "config.py", chunks[0].FilePath)
+}

@@ -22,10 +22,13 @@ import (
 	"io"
 	"time"
 
+	"github.com/CarterPerez-dev/portia/internal/remediation"
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
 
-type SARIF struct{}
+type SARIF struct {
+	Remediate bool
+}
 
 type sarifLog struct {
 	Version string     `json:"version"`
@@ -136,6 +139,14 @@ func (s *SARIF) Report(
 		}
 		if !f.CommitDate.IsZero() {
 			props["commit_date"] = f.CommitDate.Format(time.RFC3339)
+		}
+		if s.Remediate {
+			rem := remediation.For(f.RuleID)
+			props["remediation"] = map[string]any{
+				"steps":      rem.Steps,
+				"docUrl":     rem.DocURL,
+				"cliCommand": rem.CLICommand,
+			}
 		}
 		if f.Entropy > 0 {
 			props["entropy"] = f.Entropy

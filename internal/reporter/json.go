@@ -19,10 +19,13 @@ import (
 	"io"
 	"time"
 
+	"github.com/CarterPerez-dev/portia/internal/remediation"
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
 
-type JSON struct{}
+type JSON struct {
+	Remediate bool
+}
 
 // formatDate renders a commit date for JSON, or "" when it is unset.
 func formatDate(t time.Time) string {
@@ -38,18 +41,19 @@ type jsonOutput struct {
 }
 
 type jsonFinding struct {
-	RuleID      string  `json:"rule_id"`
-	Description string  `json:"description"`
-	Severity    string  `json:"severity"`
-	Secret      string  `json:"secret"` //nolint:gosec
-	Entropy     float64 `json:"entropy,omitempty"`
-	File        string  `json:"file"`
-	Line        int     `json:"line"`
-	Commit      string  `json:"commit,omitempty"`
-	Author      string  `json:"author,omitempty"`
-	CommitDate  string  `json:"commit_date,omitempty"`
-	HIBPStatus  string  `json:"hibp_status,omitempty"`
-	BreachCount int     `json:"breach_count,omitempty"`
+	RuleID      string           `json:"rule_id"`
+	Description string           `json:"description"`
+	Severity    string           `json:"severity"`
+	Secret      string           `json:"secret"` //nolint:gosec
+	Entropy     float64          `json:"entropy,omitempty"`
+	File        string           `json:"file"`
+	Line        int              `json:"line"`
+	Commit      string           `json:"commit,omitempty"`
+	Author      string           `json:"author,omitempty"`
+	CommitDate  string           `json:"commit_date,omitempty"`
+	Remediation *jsonRemediation `json:"remediation,omitempty"`
+	HIBPStatus  string           `json:"hibp_status,omitempty"`
+	BreachCount int              `json:"breach_count,omitempty"`
 }
 
 type jsonSummary struct {
@@ -88,6 +92,7 @@ func (j *JSON) Report(
 			Commit:      f.CommitSHA,
 			Author:      f.Author,
 			CommitDate:  formatDate(f.CommitDate),
+			Remediation: j.remediationFor(f.RuleID),
 			HIBPStatus:  f.HIBPStatus.String(),
 			BreachCount: f.BreachCount,
 		}
@@ -96,4 +101,24 @@ func (j *JSON) Report(
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(output)
+}
+
+type jsonRemediation struct {
+	Steps      []string `json:"steps"`
+	DocURL     string   `json:"doc_url,omitempty"`
+	CLICommand string   `json:"cli_command,omitempty"`
+}
+
+// remediationFor returns the guidance for a rule, or nil when --remediate is
+// off so the field is omitted from the output.
+func (j *JSON) remediationFor(ruleID string) *jsonRemediation {
+	if !j.Remediate {
+		return nil
+	}
+	rem := remediation.For(ruleID)
+	return &jsonRemediation{
+		Steps:      rem.Steps,
+		DocURL:     rem.DocURL,
+		CLICommand: rem.CLICommand,
+	}
 }

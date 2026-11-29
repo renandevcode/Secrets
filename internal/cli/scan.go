@@ -78,8 +78,10 @@ func runScan(cmd *cobra.Command, args []string) error {
 	}
 	applyRuleConfig(reg)
 
+	// The cache lives inside the scanned directory, so it applies only when
+	// the target is a directory.
 	var scanCache *cache.ScanCache
-	if !noCache {
+	if info, err := os.Stat(path); err == nil && info.IsDir() && !noCache {
 		scanCache = loadScanCache(path, reg)
 	}
 
@@ -158,7 +160,7 @@ func executeScan(
 		checkHIBP(ctx, result)
 	}
 
-	rep := reporter.New(format)
+	rep := reporter.New(format, reporter.Options{Remediate: remediate})
 	if err := rep.Report(os.Stdout, result); err != nil {
 		return err
 	}

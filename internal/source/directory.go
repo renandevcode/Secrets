@@ -97,6 +97,10 @@ func (d *Directory) Chunks(
 			if relErr != nil {
 				rel = path
 			}
+			// When the root is a single file, Rel returns "."; report its name.
+			if rel == "." {
+				rel = filepath.Base(path)
+			}
 
 			if d.isExcluded(rel) {
 				return nil

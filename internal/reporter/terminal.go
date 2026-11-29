@@ -25,11 +25,14 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/CarterPerez-dev/portia/internal/remediation"
 	"github.com/CarterPerez-dev/portia/internal/ui"
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
 
-type Terminal struct{}
+type Terminal struct {
+	Remediate bool
+}
 
 type errWriter struct {
 	w   io.Writer
@@ -151,6 +154,10 @@ func (t *Terminal) printFinding(
 			ui.Green(ui.Arrow), ui.HiBlue("Context: "),
 			ui.RedItalic(truncateLine(f.LineContent, 100)))
 	}
+
+	if t.Remediate {
+		t.printRemediation(ew, f.RuleID)
+	}
 }
 
 func (t *Terminal) printSummary(
@@ -237,4 +244,18 @@ func truncateLine(line string, maxLen int) string {
 		return line
 	}
 	return line[:maxLen-3] + "..."
+}
+
+func (t *Terminal) printRemediation(ew *errWriter, ruleID string) {
+	rem := remediation.For(ruleID)
+	ew.printf("  %s %s\n", ui.Green(ui.Arrow), ui.HiBlue("Rotation steps:"))
+	for i, step := range rem.Steps {
+		ew.printf("      %d. %s\n", i+1, step)
+	}
+	if rem.CLICommand != "" {
+		ew.printf("      %s %s\n", ui.Green(ui.Arrow), rem.CLICommand)
+	}
+	if rem.DocURL != "" {
+		ew.printf("      %s %s\n", ui.Green(ui.Arrow), rem.DocURL)
+	}
 }

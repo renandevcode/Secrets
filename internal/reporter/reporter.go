@@ -32,13 +32,19 @@ type Reporter interface {
 	Report(w io.Writer, result *types.ScanResult) error
 }
 
-func New(format string) Reporter {
+// Options tunes what a reporter prints.
+type Options struct {
+	// Remediate adds rotation guidance under each finding.
+	Remediate bool
+}
+
+func New(format string, opts Options) Reporter {
 	switch format {
 	case "json":
-		return &JSON{}
+		return &JSON{Remediate: opts.Remediate}
 	case "sarif":
-		return &SARIF{}
+		return &SARIF{Remediate: opts.Remediate}
 	default:
-		return &Terminal{}
+		return &Terminal{Remediate: opts.Remediate}
 	}
 }

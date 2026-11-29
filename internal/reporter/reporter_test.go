@@ -73,10 +73,10 @@ func testResult() *types.ScanResult {
 func TestNewReporter(t *testing.T) {
 	t.Parallel()
 
-	assert.IsType(t, &Terminal{}, New("terminal"))
-	assert.IsType(t, &Terminal{}, New(""))
-	assert.IsType(t, &JSON{}, New("json"))
-	assert.IsType(t, &SARIF{}, New("sarif"))
+	assert.IsType(t, &Terminal{}, New("terminal", Options{}))
+	assert.IsType(t, &Terminal{}, New("", Options{}))
+	assert.IsType(t, &JSON{}, New("json", Options{}))
+	assert.IsType(t, &SARIF{}, New("sarif", Options{}))
 }
 
 func TestTerminalReportWithFindings(t *testing.T) {
