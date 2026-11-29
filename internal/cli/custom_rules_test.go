@@ -34,7 +34,9 @@ func setupCustomRuleProject(t *testing.T, rulesYAML, content string) {
 	t.Cleanup(func() {
 		rootCmd.SetArgs(nil)
 		exitCode = false
-		scanCmd.SetContext(context.Background())
+		for _, sub := range rootCmd.Commands() {
+			sub.SetContext(context.Background())
+		}
 	})
 }
 
