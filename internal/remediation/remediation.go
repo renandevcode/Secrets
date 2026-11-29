@@ -76,11 +76,11 @@ var byRule = map[string]Remediation{
 	"stripe-live-secret": {
 		Steps: []string{
 			"Acesse o dashboard Stripe: Developers → API keys",
-			"Role a chave secreta (roll) para gerar uma nova",
+			"Gire a chave secreta (roll key) para gerar uma nova e revogar a antiga",
 			"Atualize os serviços com a nova chave",
 			"Confirme que a chave antiga foi desativada no dashboard",
 		},
-		DocURL: "https://docs.stripe.com/keys",
+		DocURL: "https://stripe.com/docs/keys",
 	},
 	"gcp-api-key": {
 		Steps: []string{
@@ -89,7 +89,7 @@ var byRule = map[string]Remediation{
 			"Atualize os serviços e exclua a chave antiga",
 			"Revise o uso da chave antiga no painel de faturamento",
 		},
-		DocURL: "https://cloud.google.com/docs/authentication/api-keys",
+		DocURL: "https://docs.cloud.google.com/docs/authentication/api-keys",
 	},
 	"slack-bot-token": {
 		Steps: []string{
