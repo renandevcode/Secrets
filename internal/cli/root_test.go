@@ -27,6 +27,7 @@ func resetScanFlags(t *testing.T) {
 		rootCmd.SetArgs(nil)
 		exitCode = false
 		quiet = false
+		noCache = false
 		// cobra keeps the context of a previous Execute on the subcommand;
 		// that one is canceled by run(), so give the next run a fresh one.
 		scanCmd.SetContext(context.Background())

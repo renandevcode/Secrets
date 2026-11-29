@@ -66,12 +66,16 @@ func runGit(cmd *cobra.Command, args []string) error {
 		path = args[0]
 	}
 
-	if !quiet {
+	// The banner is decoration for humans; it would corrupt JSON and SARIF.
+	if !quiet && format == formatTerminal {
 		ui.PrintBanner()
 	}
 
 	reg := rules.NewRegistry()
 	rules.RegisterBuiltins(reg)
+	if err := rules.RegisterCustomRules(reg, customRulesFile); err != nil {
+		return err
+	}
 	applyRuleConfig(reg)
 
 	if gitSince == "" && cfg != nil && cfg.Scan.Since != "" {
@@ -86,5 +90,7 @@ func runGit(cmd *cobra.Command, args []string) error {
 		stagedOnly, maxSize, excludes,
 	)
 
-	return executeScan(cmd.Context(), reg, src)
+	// The incremental cache covers directory scans only.
+	// Git history findings already carry commit data; blame is not used here.
+	return executeScan(cmd.Context(), reg, src, nil, nil)
 }

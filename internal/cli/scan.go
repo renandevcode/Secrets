@@ -28,11 +28,15 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/CarterPerez-dev/portia/internal/blame"
+	"github.com/CarterPerez-dev/portia/internal/cache"
 	"github.com/CarterPerez-dev/portia/internal/engine"
 	"github.com/CarterPerez-dev/portia/internal/hibp"
 	"github.com/CarterPerez-dev/portia/internal/reporter"
@@ -41,6 +45,9 @@ import (
 	"github.com/CarterPerez-dev/portia/internal/ui"
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
+
+// customRulesFile is read from the current directory when it exists.
+const customRulesFile = ".portia/rules.yml"
 
 // errFindings is returned when --exit-code is set and secrets were found.
 // Execute maps it to exit status 1 without printing an error message.
@@ -59,26 +66,68 @@ func runScan(cmd *cobra.Command, args []string) error {
 		path = args[0]
 	}
 
-	if !quiet {
+	// The banner is decoration for humans; it would corrupt JSON and SARIF.
+	if !quiet && format == formatTerminal {
 		ui.PrintBanner()
 	}
 
 	reg := rules.NewRegistry()
 	rules.RegisterBuiltins(reg)
+	if err := rules.RegisterCustomRules(reg, customRulesFile); err != nil {
+		return err
+	}
 	applyRuleConfig(reg)
 
-	src := source.NewDirectory(path, maxSize, excludes)
+	var scanCache *cache.ScanCache
+	if !noCache {
+		scanCache = loadScanCache(path, reg)
+	}
 
-	return executeScan(cmd.Context(), reg, src)
+	src := source.NewDirectory(path, maxSize, excludes)
+	src.Cache = scanCache
+
+	var annotator *blame.Annotator
+	if useBlame {
+		annotator = blame.New(path)
+	}
+
+	return executeScan(cmd.Context(), reg, src, scanCache, annotator)
 }
 
+// loadScanCache opens the cache inside the scanned root. A cache that cannot
+// be read is reported and replaced by an empty one; it never stops the scan.
+func loadScanCache(root string, reg *rules.Registry) *cache.ScanCache {
+	fingerprint := cache.Fingerprint(version, reg.Fingerprint())
+	file := filepath.Join(root, cache.DefaultDir, cache.DefaultFile)
+
+	c, err := cache.Load(file, fingerprint)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s %s\n", ui.Warning, err)
+	}
+	return c
+}
+
+// dirtyFiles returns the relative paths of files that produced findings.
+func dirtyFiles(findings []types.Finding) map[string]bool {
+	dirty := make(map[string]bool, len(findings))
+	for _, f := range findings {
+		dirty[f.FilePath] = true
+	}
+	return dirty
+}
+
+// executeScan runs the pipeline and reports. scanCache is nil when the cache
+// is off (git scans, --no-cache). annotator is nil unless --blame is set.
 func executeScan(
 	ctx context.Context,
 	reg *rules.Registry,
 	src source.Source,
+	scanCache *cache.ScanCache,
+	annotator *blame.Annotator,
 ) error {
 	spin := ui.NewSpinner("Scanning for secrets...")
-	if !verbose && !quiet {
+	// The spinner writes to stdout, so it is shown only for terminal output.
+	if !verbose && !quiet && format == formatTerminal {
 		spin.Start()
 	}
 
@@ -93,6 +142,17 @@ func executeScan(
 	}
 
 	result.Duration = time.Since(start)
+
+	if annotator != nil {
+		annotator.Annotate(result.Findings)
+	}
+
+	if scanCache != nil {
+		scanCache.Commit(dirtyFiles(result.Findings))
+		if err := scanCache.Save(); err != nil {
+			fmt.Fprintf(os.Stderr, "%s %s\n", ui.Warning, err)
+		}
+	}
 
 	if enableHIBP && len(result.Findings) > 0 {
 		checkHIBP(ctx, result)

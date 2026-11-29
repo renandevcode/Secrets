@@ -49,7 +49,15 @@ var (
 	enableHIBP bool
 	exitCode   bool
 	quiet      bool
+	noCache    bool
+	useBlame   bool
 )
+
+// formatTerminal is the default output format.
+const formatTerminal = "terminal"
+
+// version is set at build time with -ldflags -X (see the Justfile).
+var version = "dev"
 
 var rootCmd = &cobra.Command{
 	Use:   "portia",
@@ -119,6 +127,14 @@ func init() {
 		&quiet, "quiet", "q", false,
 		"hide banner and spinner (for hooks and scripts)",
 	)
+	rootCmd.PersistentFlags().BoolVar(
+		&useBlame, "blame", false,
+		"attribute findings to their last commit (directory scans in a git repo)",
+	)
+	rootCmd.PersistentFlags().BoolVar(
+		&noCache, "no-cache", false,
+		"ignore and do not update the incremental scan cache",
+	)
 
 	rootCmd.AddCommand(scanCmd)
 	rootCmd.AddCommand(gitCmd)
@@ -161,7 +177,7 @@ func initConfig() {
 		format = cfg.Output.Format
 	}
 	if format == "" {
-		format = "terminal"
+		format = formatTerminal
 	}
 
 	if !verbose && cfg.Output.Verbose {
