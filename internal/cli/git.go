@@ -66,7 +66,9 @@ func runGit(cmd *cobra.Command, args []string) error {
 		path = args[0]
 	}
 
-	ui.PrintBanner()
+	if !quiet {
+		ui.PrintBanner()
+	}
 
 	reg := rules.NewRegistry()
 	rules.RegisterBuiltins(reg)

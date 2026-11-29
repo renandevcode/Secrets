@@ -27,6 +27,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
@@ -41,6 +42,10 @@ import (
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
 
+// errFindings is returned when --exit-code is set and secrets were found.
+// Execute maps it to exit status 1 without printing an error message.
+var errFindings = errors.New("secrets found")
+
 var scanCmd = &cobra.Command{
 	Use:   "scan [path]",
 	Short: "Scan a directory for secrets",
@@ -54,7 +59,9 @@ func runScan(cmd *cobra.Command, args []string) error {
 		path = args[0]
 	}
 
-	ui.PrintBanner()
+	if !quiet {
+		ui.PrintBanner()
+	}
 
 	reg := rules.NewRegistry()
 	rules.RegisterBuiltins(reg)
@@ -71,7 +78,7 @@ func executeScan(
 	src source.Source,
 ) error {
 	spin := ui.NewSpinner("Scanning for secrets...")
-	if !verbose {
+	if !verbose && !quiet {
 		spin.Start()
 	}
 
@@ -92,7 +99,14 @@ func executeScan(
 	}
 
 	rep := reporter.New(format)
-	return rep.Report(os.Stdout, result)
+	if err := rep.Report(os.Stdout, result); err != nil {
+		return err
+	}
+
+	if exitCode && len(result.Findings) > 0 {
+		return errFindings
+	}
+	return nil
 }
 
 func checkHIBP(ctx context.Context, result *types.ScanResult) {

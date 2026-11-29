@@ -25,6 +25,8 @@ Connects to:
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -45,6 +47,8 @@ var (
 	excludes   []string
 	maxSize    int64
 	enableHIBP bool
+	exitCode   bool
+	quiet      bool
 )
 
 var rootCmd = &cobra.Command{
@@ -58,6 +62,9 @@ API keys, passwords, tokens, and private keys.`,
 
 func Execute() {
 	if err := run(); err != nil {
+		if errors.Is(err, errFindings) {
+			os.Exit(1)
+		}
 		fmt.Fprintf(os.Stderr, "%s %s\n",
 			ui.Cross, ui.Red(err.Error()))
 		os.Exit(1)
@@ -66,11 +73,10 @@ func Execute() {
 
 func run() error {
 	ctx, cancel := signal.NotifyContext(
-		rootCmd.Context(), os.Interrupt, syscall.SIGTERM,
+		context.Background(), os.Interrupt, syscall.SIGTERM,
 	)
 	defer cancel()
 
-	rootCmd.SetContext(ctx)
 	return rootCmd.ExecuteContext(ctx)
 }
 
@@ -104,6 +110,14 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(
 		&enableHIBP, "hibp", false,
 		"enable HIBP breach verification",
+	)
+	rootCmd.PersistentFlags().BoolVar(
+		&exitCode, "exit-code", false,
+		"exit with status 1 when secrets are found",
+	)
+	rootCmd.PersistentFlags().BoolVarP(
+		&quiet, "quiet", "q", false,
+		"hide banner and spinner (for hooks and scripts)",
 	)
 
 	rootCmd.AddCommand(scanCmd)
