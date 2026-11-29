@@ -7,7 +7,7 @@
 > Scanner de segredos para bases de código e repositórios git, escrito em Go.
 
 > [!NOTE]
-> **Sucessor de:** [`Pass_Vault`](../../Individual/Pass_Vault/README.md) — do armazenamento seguro de segredos para a **detecção de segredos expostos**.
+> **Sucessor de:** `Pass_Vault` (projeto anterior) — do armazenamento seguro de segredos para a **detecção de segredos expostos**.
 
 _Esta é uma visão geral rápida. Teoria de segurança, arquitetura e orientações completas estão nos [/learn](./learn/00-OVERVIEW.md)._
 
@@ -24,7 +24,7 @@ Construir um scanner que detecta segredos expostos (chaves, tokens, senhas, stri
 - Defesa contra falsos positivos em 5 camadas
 - Go: pipeline concorrente, pools de workers, parsing de TOML
 
-## � Caso tenha dificuldades com a base do projeto
+## 💡 Caso tenha dificuldades com a base do projeto
 
 > [!NOTE]
 > Este projeto exige compreensão de detecção de segredos e análise de git. Se você travar na base, estes recursos ajudam a recuperar o fluxo.
@@ -52,12 +52,12 @@ Construir um scanner que detecta segredos expostos (chaves, tokens, senhas, stri
 
 ## ✅ Definition of Done
 
-- [ ] `portia scan .` detecta segredos em um diretório de teste
-- [ ] `portia git <repo>` detecta segredos no histórico git
-- [ ] Regras de detecção cobrindo os principais provedores
-- [ ] Saída em terminal, JSON ou SARIF
-- [ ] Baixa taxa de falsos positivos (validação com testdata)
-- [ ] Completar os desafios definidos no MVP (Desafios 1–3) em `learn/04-CHALLENGES.md`
+- [x] `portia scan .` detecta segredos em um diretório de teste
+- [x] `portia git <repo>` detecta segredos no histórico git
+- [x] Regras de detecção cobrindo os principais provedores
+- [x] Saída em terminal, JSON ou SARIF
+- [x] Baixa taxa de falsos positivos (validação com testdata)
+- [x] Completar os desafios definidos no MVP (Desafios 1–3) em `learn/04-CHALLENGES.md`
 
 ## 🧪 Validation
 
@@ -125,14 +125,23 @@ portia scan .
 
 ## Comandos
 
-| Comando                 | Descrição                                                |
-| ----------------------- | -------------------------------------------------------- |
-| `portia scan [caminho]` | Escaneia um diretório em busca de segredos               |
-| `portia git [repo]`     | Escaneia o histórico do git em busca de segredos         |
-| `portia init`           | Inicializa a configuração `.portia.toml`                 |
-| `portia pyproject`      | Cria `pyproject.toml` com a configuração `[tool.portia]` |
-| `portia config rules`   | Lista todas as 150 regras de detecção                    |
-| `portia config show`    | Mostra a configuração ativa                              |
+| Comando                 | Descrição                                                              |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `portia scan [caminho]` | Escaneia um diretório em busca de segredos                             |
+| `portia git [repo]`     | Escaneia o histórico do git em busca de segredos                       |
+| `portia scan-all`       | Escaneia todos os repositórios de `.portia/repos.toml` em um relatório |
+| `portia init`           | Inicializa a configuração `.portia.toml`                               |
+| `portia pyproject`      | Cria `pyproject.toml` com a configuração `[tool.portia]`               |
+| `portia config rules`   | Lista as regras de detecção (builtin e customizadas)                   |
+| `portia config show`    | Mostra a configuração ativa                                            |
+
+**Flags:** `--format` (terminal/json/sarif), `--verbose`, `--no-color`, `--exclude`, `--max-size`, `--hibp`, `--config`, `--exit-code` (sai com 1 se houver achados), `--quiet` (oculta banner e spinner), `--no-cache` (ignora o cache incremental), `--blame` (atribui achados ao último commit), `--remediate` (mostra etapas de rotação)
+
+**Flags do Git:** `--branch`, `--since`, `--depth`, `--staged`
+
+**Regras customizadas:** `.portia/rules.yml` (veja `learn/04-CHALLENGES.md`, Desafio 2).
+**Configuração de exclusões:** `[allowlist]` em `.portia.toml` ou em `.portia/config.toml`.
+**Hook de pre-commit:** `scripts/install-hook.sh`, ou o framework `pre-commit` com o hook `portia` deste repositório (`.pre-commit-hooks.yaml`).
 
 **Flags:** `--format` (terminal/json/sarif), `--verbose`, `--no-color`, `--exclude`, `--max-size`, `--hibp`, `--config`
 

@@ -58,7 +58,7 @@ Construir este projeto ensina tanto conceitos de segurança quanto padrões reai
 
 **Ferramentas necessárias:**
 
-- **Go 1.22+** - Utiliza `range` sobre inteiros (ex: `for range p.workers` em `internal/engine/pipeline.go:53`), o que requer Go 1.22
+- **Go 1.25+** - Versão definida em `go.mod`. Também usa `range` sobre inteiros (ex: `for range p.workers` em `internal/engine/pipeline.go:53`), que existe desde Go 1.22
 - **just** - Task runner. Instale com `cargo install just` ou através do seu gerenciador de pacotes
 - **git** - Para os recursos de escaneamento de histórico do git
 
@@ -224,4 +224,4 @@ Edite o `.portia.toml` para adicionar caminhos ou valores à allowlist. Você ta
 A API do HIBP possui limites de taxa. O circuit breaker em `internal/hibp/client.go` abrirá após 5 falhas consecutivas, prevenindo novas requisições por 60 segundos. Isso é por design. Se a API estiver consistentemente indisponível, o scan ainda será concluído sem os dados de violação.
 
 **Erros de build com a versão do Go:**
-Este projeto utiliza a sintaxe `for range p.workers`, que requer Go 1.22+. Verifique sua versão com `go version`.
+O `go.mod` exige Go 1.25 ou superior. Verifique sua versão com `go version`.
