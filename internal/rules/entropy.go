@@ -190,3 +190,31 @@ func isAllHexChars(s string) bool {
 	}
 	return true
 }
+
+// minAlphabetLen is the shortest token considered for the alphabet check.
+const minAlphabetLen = 8
+
+// alphabetRatio is the share of adjacent character pairs that must be
+// consecutive code points (A→B, 7→8, ...) for a token to count as an alphabet.
+const alphabetRatio = 0.8
+
+// IsAlphabetLike reports whether s is mostly consecutive code points, as in
+// "ABCDEFGHIJKLMNOPQRSTUVWXYZ" or "0123456789abcdef". Such strings use every
+// symbol of their set equally, so Shannon entropy scores them like a random
+// key, but they are constants, not secrets. Random keys almost never have
+// this structure.
+func IsAlphabetLike(s string) bool {
+	if len(s) < minAlphabetLen {
+		return false
+	}
+
+	consecutive := 0
+	for i := 1; i < len(s); i++ {
+		diff := int(s[i]) - int(s[i-1])
+		if diff == 1 || diff == -1 {
+			consecutive++
+		}
+	}
+	pairs := len(s) - 1
+	return float64(consecutive)/float64(pairs) >= alphabetRatio
+}

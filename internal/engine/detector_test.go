@@ -272,3 +272,25 @@ func TestDetectHighEntropyNotDuplicated(t *testing.T) {
 		"entropy detector should not duplicate rule findings",
 	)
 }
+
+// Regression: an alphabet constant has the entropy of a random key but is not
+// a secret, so high-entropy detection must not report it.
+func TestHighEntropyIgnoresAlphabetConstants(t *testing.T) {
+	reg := rules.NewRegistry()
+	rules.RegisterBuiltins(reg)
+	d := NewDetector(reg)
+
+	chunk := types.Chunk{
+		Content:  `const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"`,
+		FilePath: "codec.go",
+	}
+	for _, f := range d.Detect(chunk) {
+		require.NotEqual(
+			t,
+			"high-entropy-string",
+			f.RuleID,
+			"alphabet reported: %q",
+			f.Secret,
+		)
+	}
+}

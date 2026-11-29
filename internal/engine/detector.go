@@ -166,6 +166,12 @@ func (d *Detector) detectHighEntropy(
 					CommitDate:  chunk.CommitDate,
 				}
 
+				// Constant alphabets such as "ABC...xyz0123" have the entropy
+				// of a random key but are not secrets.
+				if rules.IsAlphabetLike(token.Value) {
+					continue
+				}
+
 				if !FilterFinding(&finding, dummyRule) {
 					continue
 				}

@@ -156,7 +156,7 @@ Entradas: `path` (padrão `.`), `exclude`, `fail-on-findings` (padrão `true`) e
 Os caminhos que contêm exemplos falsos são ignorados por `.portia/config.toml`, que é versionado e lido automaticamente da raiz do workspace.
 
 > [!NOTE]
-> As constantes de alfabeto em `internal/rules/entropy.go` são falsos positivos da detecção de alta entropia. A allowlist de `.portia/config.toml` as ignora; a correção de fundo seria uma heurística que reconheça alfabetos.
+> A detecção de alta entropia ignora alfabetos constantes (como `ABC...xyz0123`), que têm entropia de chave aleatória mas são sequências de código. A checagem é estrutural, então não depende de listar arquivos.
 
 ## 📚 Learning Resources
 

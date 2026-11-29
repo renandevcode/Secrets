@@ -10,5 +10,4 @@ paths = [
     "_test.go",                        # test files use example credentials
     "learn/",                          # teaching docs quote example secrets
     "internal/rules/builtin.go",       # the rule definitions themselves
-    "internal/rules/entropy.go",       # alphabet constants read as high entropy
 ]

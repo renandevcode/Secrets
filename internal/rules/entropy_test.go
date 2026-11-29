@@ -236,3 +236,27 @@ func TestExtractHighEntropyTokens(t *testing.T) {
 		})
 	}
 }
+
+func TestIsAlphabetLike(t *testing.T) {
+	alphabets := []string{
+		Base64Charset,
+		HexCharset,
+		AlphanumericCharset,
+		"0123456789abcdefABCDEF",
+		"zyxwvutsrqponmlkjih",
+	}
+	for _, a := range alphabets {
+		require.True(t, IsAlphabetLike(a), "alphabet %q", a)
+	}
+
+	randomKeys := []string{
+		"kR9mPx7LqW2zVb4NsT8yHc6JdF3gAe1Y",
+		"xK9mP2vL5nQ8jR3t",
+		"AKIAIOSFODNN7EXAMPLE",
+	}
+	for _, k := range randomKeys {
+		require.False(t, IsAlphabetLike(k), "random key %q", k)
+	}
+
+	require.False(t, IsAlphabetLike("abc"), "short strings are never alphabets")
+}
