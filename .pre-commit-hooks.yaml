@@ -1,0 +1,19 @@
+# Hook definition for the pre-commit framework (https://pre-commit.com).
+# Use it from another repository with:
+#
+#   repos:
+#     - repo: https://github.com/renandevcode/Secrets
+#       rev: <tag or commit>
+#       hooks:
+#         - id: portia
+#
+# The hook scans only staged changes and blocks the commit when a secret is
+# found. The portia binary is built from this repository by pre-commit.
+- id: portia
+  name: portia secrets scan
+  description: Blocks commits that add secrets to staged changes.
+  entry: portia
+  language: golang
+  args: [git, --staged, --exit-code, --quiet, --format, terminal]
+  pass_filenames: false
+  always_run: true
