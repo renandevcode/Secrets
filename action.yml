@@ -1,0 +1,91 @@
+# Portia secrets scan as a composite GitHub Action.
+#
+# Usage in a workflow (the job needs security-events: write to upload SARIF):
+#   permissions:
+#     contents: read
+#     security-events: write
+#   steps:
+#     - uses: actions/checkout@v4
+#     - uses: OWNER/REPO@main   # this repository, or ./ inside it
+#       with:
+#         exclude: "testdata/,fixtures/"
+
+name: "Portia secrets scan"
+description: "Scan the repository for leaked secrets and upload the results as SARIF."
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  path:
+    description: "Directory to scan, relative to the workspace."
+    required: false
+    default: "."
+  exclude:
+    description: "Comma-separated paths to skip (passed to --exclude)."
+    required: false
+    default: ""
+  fail-on-findings:
+    description: "Fail the job when secrets are found."
+    required: false
+    default: "true"
+  upload-sarif:
+    description: "Upload the SARIF report to GitHub Code Scanning."
+    required: false
+    default: "true"
+
+outputs:
+  sarif:
+    description: "Path of the SARIF report written by the scan."
+    value: ${{ steps.scan.outputs.sarif }}
+  status:
+    description: "Exit status of portia: 0 clean, 1 findings or error."
+    value: ${{ steps.scan.outputs.status }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+
+    - name: Build portia
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/portia" ./cmd/portia
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        PORTIA_PATH: ${{ inputs.path }}
+        PORTIA_EXCLUDE: ${{ inputs.exclude }}
+      run: |
+        sarif="$RUNNER_TEMP/portia.sarif"
+        args=(scan --format sarif --quiet --exit-code)
+        if [ -n "$PORTIA_EXCLUDE" ]; then
+          args+=(--exclude "$PORTIA_EXCLUDE")
+        fi
+
+        # The scan's exit status is kept, not raised here, so the SARIF
+        # report can still be uploaded and the failure happens last.
+        status=0
+        "$RUNNER_TEMP/portia" "${args[@]}" "$PORTIA_PATH" > "$sarif" || status=$?
+
+        echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF to Code Scanning
+      if: always() && inputs.upload-sarif == 'true' && steps.scan.outputs.sarif != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        category: portia
+
+    - name: Fail on findings
+      if: inputs.fail-on-findings == 'true' && steps.scan.outputs.status != '0'
+      shell: bash
+      run: |
+        echo "::error::portia exited with status ${{ steps.scan.outputs.status }} (secrets found or scan error)."
+        exit 1

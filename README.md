@@ -138,6 +138,26 @@ portia scan .
 
 **Flags do Git:** `--branch`, `--since`, `--depth`, `--staged`
 
+## 🤖 GitHub Action
+
+O `action.yml` na raiz compila o Portia a partir do código e escaneia o repositório. Os achados vão para a aba Code Scanning como SARIF.
+
+```yaml
+permissions:
+  contents: read
+  security-events: write   # necessário para o upload do SARIF
+steps:
+  - uses: actions/checkout@v4
+  - uses: ./                 # ou OWNER/REPO@main em outro repositório
+    with:
+      exclude: "testdata/,_test.go"
+```
+
+Entradas: `path` (padrão `.`), `exclude`, `fail-on-findings` (padrão `true`) e `upload-sarif` (padrão `true`). O exemplo completo está em `.github/workflows/secrets-scan.yml`.
+
+> [!NOTE]
+> Falsos positivos conhecidos: as constantes de alfabeto em `internal/rules/entropy.go` são lidas como segredos pela detecção de alta entropia. Por isso o workflow de exemplo as exclui. A correção definitiva é ligar a `[allowlist]` do `.portia.toml`, que ainda não é aplicada.
+
 ## 📚 Learning Resources
 
 | Módulo                                           | Tópico                                                 |
