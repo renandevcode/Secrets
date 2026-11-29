@@ -52,6 +52,21 @@ func init() {
 func runConfigRules(_ *cobra.Command, _ []string) error {
 	reg := rules.NewRegistry()
 	rules.RegisterBuiltins(reg)
+	if err := rules.RegisterCustomRules(reg, customRulesFile); err != nil {
+		return err
+	}
+
+	// Custom rules are marked so they can be told apart from builtins.
+	custom := make(map[string]bool)
+	if _, err := os.Stat(customRulesFile); err == nil {
+		loaded, err := rules.LoadCustomRules(customRulesFile)
+		if err != nil {
+			return err
+		}
+		for _, r := range loaded {
+			custom[r.ID] = true
+		}
+	}
 
 	all := reg.All()
 	fmt.Fprintf(os.Stdout, "\n%s %s\n\n", //nolint:errcheck
@@ -70,11 +85,16 @@ func runConfigRules(_ *cobra.Command, _ []string) error {
 			sevColor = ui.Yellow
 		}
 
-		fmt.Fprintf(os.Stdout, "  %s %-40s %s  %s\n", //nolint:errcheck
+		tag := ""
+		if custom[r.ID] {
+			tag = ui.Yellow(" (custom)")
+		}
+		fmt.Fprintf(os.Stdout, "  %s %-40s %s  %s%s\n", //nolint:errcheck
 			ui.Diamond,
 			ui.White(r.ID),
 			sevColor(fmt.Sprintf("%-8s", r.Severity)),
 			r.Description,
+			tag,
 		)
 	}
 
