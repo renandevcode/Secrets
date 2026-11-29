@@ -20,6 +20,7 @@ package reporter
 import (
 	"encoding/json"
 	"io"
+	"time"
 
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
@@ -129,6 +130,12 @@ func (s *SARIF) Report(
 		props := make(map[string]any)
 		if f.CommitSHA != "" {
 			props["commit"] = f.CommitSHA
+		}
+		if f.Author != "" {
+			props["author"] = f.Author
+		}
+		if !f.CommitDate.IsZero() {
+			props["commit_date"] = f.CommitDate.Format(time.RFC3339)
 		}
 		if f.Entropy > 0 {
 			props["entropy"] = f.Entropy

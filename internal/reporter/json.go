@@ -17,11 +17,20 @@ package reporter
 import (
 	"encoding/json"
 	"io"
+	"time"
 
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
 
 type JSON struct{}
+
+// formatDate renders a commit date for JSON, or "" when it is unset.
+func formatDate(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339)
+}
 
 type jsonOutput struct {
 	Findings []jsonFinding `json:"findings"`
@@ -38,6 +47,7 @@ type jsonFinding struct {
 	Line        int     `json:"line"`
 	Commit      string  `json:"commit,omitempty"`
 	Author      string  `json:"author,omitempty"`
+	CommitDate  string  `json:"commit_date,omitempty"`
 	HIBPStatus  string  `json:"hibp_status,omitempty"`
 	BreachCount int     `json:"breach_count,omitempty"`
 }
@@ -77,6 +87,7 @@ func (j *JSON) Report(
 			Line:        f.LineNumber,
 			Commit:      f.CommitSHA,
 			Author:      f.Author,
+			CommitDate:  formatDate(f.CommitDate),
 			HIBPStatus:  f.HIBPStatus.String(),
 			BreachCount: f.BreachCount,
 		}

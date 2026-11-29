@@ -129,6 +129,11 @@ func (t *Terminal) printFinding(
 		ew.printf("  %s %s %s\n",
 			ui.Green(ui.Arrow), ui.HiBlue("Author:  "), f.Author)
 	}
+	if !f.CommitDate.IsZero() {
+		ew.printf("  %s %s %s\n",
+			ui.Green(ui.Arrow), ui.HiBlue("Date:    "),
+			f.CommitDate.Format("2006-01-02"))
+	}
 
 	if f.HIBPStatus == types.HIBPBreached {
 		ew.printf("  %s Breached: %s (%d occurrences)\n",
