@@ -82,7 +82,9 @@ func runScanAll(cmd *cobra.Command, _ []string) error {
 	if err := rules.RegisterCustomRules(reg, customRulesFile); err != nil {
 		return err
 	}
-	applyRuleConfig(reg)
+	if err := applyRuleConfig(reg); err != nil {
+		return err
+	}
 
 	start := time.Now()
 	results, errs := scanRepos(cmd.Context(), reg, entries, parallel)

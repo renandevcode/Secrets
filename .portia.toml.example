@@ -19,6 +19,8 @@ no_color = false
 enabled = false
 
 [allowlist]
-# paths = ["test/fixtures/"]
-# values = ["my_test_value"]
-# stopwords = ["mycompany"]
+# Entries are literal substrings, not regular expressions. Empty entries
+# are rejected.
+# paths = ["test/fixtures/"]     # a file path containing this is skipped
+# values = ["my_test_value"]     # a secret containing this is not reported
+# stopwords = ["mycompany"]      # a secret equal to this is not reported

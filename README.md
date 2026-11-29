@@ -156,7 +156,7 @@ steps:
 Entradas: `path` (padrão `.`), `exclude`, `fail-on-findings` (padrão `true`) e `upload-sarif` (padrão `true`). O exemplo completo está em `.github/workflows/secrets-scan.yml`.
 
 > [!NOTE]
-> Falsos positivos conhecidos: as constantes de alfabeto em `internal/rules/entropy.go` são lidas como segredos pela detecção de alta entropia. Por isso o workflow de exemplo as exclui. A correção definitiva é ligar a `[allowlist]` do `.portia.toml`, que ainda não é aplicada.
+> As constantes de alfabeto em `internal/rules/entropy.go` são lidas como segredos pela detecção de alta entropia. O workflow de exemplo as exclui. A `[allowlist]` do `.portia.toml` resolve isso localmente, mas o arquivo está no `.gitignore`, então o workflow usa `exclude`.
 
 ## 📚 Learning Resources
 

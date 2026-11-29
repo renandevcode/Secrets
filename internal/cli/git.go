@@ -76,7 +76,9 @@ func runGit(cmd *cobra.Command, args []string) error {
 	if err := rules.RegisterCustomRules(reg, customRulesFile); err != nil {
 		return err
 	}
-	applyRuleConfig(reg)
+	if err := applyRuleConfig(reg); err != nil {
+		return err
+	}
 
 	if gitSince == "" && cfg != nil && cfg.Scan.Since != "" {
 		gitSince = cfg.Scan.Since

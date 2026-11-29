@@ -31,12 +31,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/CarterPerez-dev/portia/internal/blame"
 	"github.com/CarterPerez-dev/portia/internal/cache"
+	"github.com/CarterPerez-dev/portia/internal/config"
 	"github.com/CarterPerez-dev/portia/internal/engine"
 	"github.com/CarterPerez-dev/portia/internal/hibp"
 	"github.com/CarterPerez-dev/portia/internal/reporter"
@@ -76,7 +79,9 @@ func runScan(cmd *cobra.Command, args []string) error {
 	if err := rules.RegisterCustomRules(reg, customRulesFile); err != nil {
 		return err
 	}
-	applyRuleConfig(reg)
+	if err := applyRuleConfig(reg); err != nil {
+		return err
+	}
 
 	// The cache lives inside the scanned directory, so it applies only when
 	// the target is a directory.
@@ -207,11 +212,62 @@ func checkHIBP(ctx context.Context, result *types.ScanResult) {
 	}
 }
 
-func applyRuleConfig(reg *rules.Registry) {
+// applyRuleConfig applies the [rules] disable list and the [allowlist]
+// section from the loaded configuration to the registry.
+func applyRuleConfig(reg *rules.Registry) error {
 	if cfg == nil {
-		return
+		return nil
 	}
 	if len(cfg.Rules.Disable) > 0 {
 		reg.Disable(cfg.Rules.Disable...)
 	}
+	return applyAllowlist(reg, cfg.Allowlist)
+}
+
+// applyAllowlist adds the configured allowlist to every enabled rule. Entries
+// are literal substrings: a path or value containing them is not reported.
+// Rules are replaced by copies, because the builtin rules are shared package
+// values and must not be changed.
+func applyAllowlist(reg *rules.Registry, al config.AllowlistConfig) error {
+	for _, field := range []struct {
+		name    string
+		entries []string
+	}{
+		{"paths", al.Paths},
+		{"values", al.Values},
+		{"stopwords", al.Stopwords},
+	} {
+		for _, e := range field.entries {
+			if strings.TrimSpace(e) == "" {
+				return fmt.Errorf(
+					"[allowlist] %s: entries must not be empty", field.name)
+			}
+		}
+	}
+	if len(al.Paths)+len(al.Values)+len(al.Stopwords) == 0 {
+		return nil
+	}
+
+	var paths, values []*regexp.Regexp
+	for _, p := range al.Paths {
+		paths = append(paths, regexp.MustCompile(regexp.QuoteMeta(p)))
+	}
+	for _, v := range al.Values {
+		values = append(values, regexp.MustCompile(regexp.QuoteMeta(v)))
+	}
+
+	for _, rule := range reg.All() {
+		cp := *rule
+		cp.Allowlist.Paths = append(
+			append([]*regexp.Regexp{}, rule.Allowlist.Paths...),
+			paths...)
+		cp.Allowlist.Values = append(
+			append([]*regexp.Regexp{}, rule.Allowlist.Values...),
+			values...)
+		cp.Allowlist.Stopwords = append(
+			append([]string{}, rule.Allowlist.Stopwords...),
+			al.Stopwords...)
+		reg.Replace(&cp)
+	}
+	return nil
 }
