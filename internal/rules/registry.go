@@ -33,6 +33,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/CarterPerez-dev/portia/pkg/types"
 )
@@ -40,6 +42,18 @@ import (
 type Registry struct {
 	rules    map[string]*types.Rule
 	disabled map[string]bool
+
+	// index is the keyword automaton. It is built on first use and dropped
+	// whenever rules change. Workers read it concurrently, so it is stored
+	// atomically and built under buildMu.
+	index   atomic.Pointer[keywordIndex]
+	buildMu sync.Mutex
+}
+
+// keywordIndex maps each distinct lowercase keyword to the rules that use it.
+type keywordIndex struct {
+	auto           *automaton
+	rulesByKeyword [][]*types.Rule
 }
 
 func NewRegistry() *Registry {
@@ -56,6 +70,7 @@ func (r *Registry) Register(rule *types.Rule) {
 		))
 	}
 	r.rules[rule.ID] = rule
+	r.index.Store(nil)
 }
 
 func (r *Registry) Get(
@@ -87,24 +102,69 @@ func (r *Registry) Disable(ids ...string) {
 	}
 }
 
+// MatchKeywords returns the enabled rules that have at least one keyword in
+// content, sorted by ID. One pass over the content finds all keywords.
 func (r *Registry) MatchKeywords(
 	content string,
 ) []*types.Rule {
-	lower := strings.ToLower(content)
-	var matched []*types.Rule
+	ix := r.keywordIndex()
+	hit := ix.auto.match(strings.ToLower(content))
 
-	for _, rule := range r.rules {
-		if r.disabled[rule.ID] {
+	seen := make(map[string]bool)
+	var matched []*types.Rule
+	for kwIdx, found := range hit {
+		if !found {
 			continue
 		}
-		for _, kw := range rule.Keywords {
-			if strings.Contains(lower, strings.ToLower(kw)) {
-				matched = append(matched, rule)
-				break
+		for _, rule := range ix.rulesByKeyword[kwIdx] {
+			if r.disabled[rule.ID] || seen[rule.ID] {
+				continue
 			}
+			seen[rule.ID] = true
+			matched = append(matched, rule)
 		}
 	}
+	sort.Slice(matched, func(i, j int) bool {
+		return matched[i].ID < matched[j].ID
+	})
 	return matched
+}
+
+// keywordIndex returns the current index, building it if rules changed.
+func (r *Registry) keywordIndex() *keywordIndex {
+	if ix := r.index.Load(); ix != nil {
+		return ix
+	}
+
+	r.buildMu.Lock()
+	defer r.buildMu.Unlock()
+	if ix := r.index.Load(); ix != nil {
+		return ix
+	}
+
+	position := make(map[string]int)
+	var keywords []string
+	var rulesByKeyword [][]*types.Rule
+	for _, rule := range r.rules {
+		for _, kw := range rule.Keywords {
+			lower := strings.ToLower(kw)
+			pos, ok := position[lower]
+			if !ok {
+				pos = len(keywords)
+				position[lower] = pos
+				keywords = append(keywords, lower)
+				rulesByKeyword = append(rulesByKeyword, nil)
+			}
+			rulesByKeyword[pos] = append(rulesByKeyword[pos], rule)
+		}
+	}
+
+	ix := &keywordIndex{
+		auto:           buildAutomaton(keywords),
+		rulesByKeyword: rulesByKeyword,
+	}
+	r.index.Store(ix)
+	return ix
 }
 
 func (r *Registry) Len() int {
@@ -119,6 +179,7 @@ func (r *Registry) Len() int {
 
 func (r *Registry) Replace(rule *types.Rule) {
 	r.rules[rule.ID] = rule
+	r.index.Store(nil)
 }
 
 var GlobalPathAllowlist = []*regexp.Regexp{
