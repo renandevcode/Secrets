@@ -208,6 +208,7 @@ Siga os documentos na ordem:
 2. **02-ARCHITECTURE.md** - Design do sistema: arquitetura de pipeline, modelo de concorrência, fluxo de dados, interações de componentes
 3. **03-IMPLEMENTATION.md** - Passo a passo do código: cada arquivo chave explicado com referências de linha
 4. **04-CHALLENGES.md** - Extensões: hooks de pre-commit, regras personalizadas, escaneamento incremental, GitHub Actions
+5. **05-EXTENSOES-IMPLEMENTADAS.md** - Como cada desafio foi resolvido, como rodar e testar o projeto
 
 ## Problemas Comuns
 
