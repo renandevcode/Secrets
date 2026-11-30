@@ -324,3 +324,19 @@ func TestGlobalValueAllowlist(t *testing.T) {
 			"expected %q to NOT be allowlisted", val)
 	}
 }
+
+// Regression: the fingerprint keys the scan cache. If the allowlist does not
+// change it, a cache built with an allowlist keeps hiding findings after the
+// allowlist is removed.
+func TestFingerprintChangesWithAllowlist(t *testing.T) {
+	plain := NewRegistry()
+	RegisterBuiltins(plain)
+
+	allowed := NewRegistry()
+	RegisterBuiltins(allowed)
+	allowed.SetAllowlist(types.Allowlist{
+		Paths: []*regexp.Regexp{regexp.MustCompile(`testdata/`)},
+	})
+
+	require.NotEqual(t, plain.Fingerprint(), allowed.Fingerprint())
+}

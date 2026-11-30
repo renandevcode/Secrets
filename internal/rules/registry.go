@@ -30,6 +30,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"hash"
 	"regexp"
 	"sort"
 	"strings"
@@ -282,6 +283,23 @@ func (r *Registry) Fingerprint() string {
 			rule.Severity, rule.SecretGroup, entropy,
 		)
 		h.Write([]byte(line))
+		writeAllowlist(h, rule.Allowlist)
 	}
+	// The global allowlist (from config) also changes which findings survive,
+	// so it must be part of the fingerprint or a cached scan goes stale.
+	writeAllowlist(h, r.allowlist)
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// writeAllowlist feeds every allowlist entry into the hash.
+func writeAllowlist(h hash.Hash, al types.Allowlist) {
+	for _, p := range al.Paths {
+		h.Write([]byte("path|" + p.String() + "\n"))
+	}
+	for _, v := range al.Values {
+		h.Write([]byte("value|" + v.String() + "\n"))
+	}
+	for _, sw := range al.Stopwords {
+		h.Write([]byte("stopword|" + sw + "\n"))
+	}
 }

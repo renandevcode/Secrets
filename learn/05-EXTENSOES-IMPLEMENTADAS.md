@@ -15,7 +15,7 @@ just build                       # gera bin/portia
 ./bin/portia --help
 ./bin/portia scan testdata/      # escaneia um diretório
 ./bin/portia git .               # escaneia o histórico git
-./bin/portia scan-all            # lê .portia/repos.toml
+./bin/portia scan-all            # precisa de .portia/repos.toml (veja abaixo)
 ./bin/portia config rules        # lista regras (custom marcadas)
 
 # Testes
@@ -34,6 +34,26 @@ Um scan do próprio repositório deve sair com código 0, porque
 ```bash
 ./bin/portia scan -q --exit-code .; echo $?   # esperado: 0
 ```
+
+`scan-all` precisa de uma lista de repositórios. Crie `.portia/repos.toml`:
+
+```toml
+[[repos]]
+path = "/home/voce/projetos/app"
+
+[[repos]]
+url = "https://github.com/OWNER/REPO"
+branch = "main"
+depth = 50
+```
+
+Cada entrada usa `path` (diretório local) ou `url` (clonado temporariamente).
+O nome da entrada vem do último componente do caminho ou da URL. Se dois
+repositórios tiverem o mesmo nome, o relatório usa `app-1` e `app-2`.
+
+**Atenção:** o `.portia.toml` (ou `.portia/config.toml`) é procurado no diretório
+de execução, não em cada repositório. Com `scan-all`, a mesma allowlist vale
+para todas as entradas.
 
 ## Desafio 1: Hook de pre-commit
 
@@ -96,6 +116,9 @@ esconde erros de digitação que viram regras que nunca disparam.
 - A chave inclui a versão do binário e um fingerprint das regras ativas. Mudar
   qualquer um invalida o cache.
 - Escrita por arquivo temporário e `rename`, com permissão 0600.
+- O fingerprint inclui as regras e a allowlist. Trocar qualquer um deles
+  invalida o cache. Antes da correção, trocar a allowlist não invalidava, e
+  achados continuavam escondidos (`internal/rules/registry.go`, `Fingerprint`).
 - Desligável com `--no-cache`. O diretório `.portia-cache/` é ignorado pelo
   próprio scanner.
 
@@ -216,3 +239,6 @@ Estas não estavam no enunciado, mas surgiram ao implementá-los:
 - Constantes de alfabeto (`ABC...xyz`) eram tratadas como segredos. Agora
   `IsAlphabetLike` as ignora (`internal/rules/entropy.go`).
 - O driver do SARIF tinha a versão fixa `1.0.0`. Agora vem do binário.
+- Cache não invalidava ao mudar a allowlist: um scan com a allowlist deixava
+  os arquivos marcados como limpos, e achados continuavam escondidos depois que
+  ela era removida. Corrigido em `Registry.Fingerprint`, com teste de regressão.
